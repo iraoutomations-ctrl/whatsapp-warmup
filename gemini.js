@@ -45,7 +45,8 @@ export async function callGemini(systemPrompt, userPrompt, temperature = 0.8) {
       },
       generationConfig: {
         temperature: temperature,
-        maxOutputTokens: 1000
+        maxOutputTokens: 1000,
+        thinkingConfig: { thinkingBudget: 0 }
       }
     };
 
@@ -66,8 +67,12 @@ export async function callGemini(systemPrompt, userPrompt, temperature = 0.8) {
       }
 
       const data = await response.json();
-      const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
-      
+      // Thinking models can return multiple parts, some of them internal
+      // reasoning marked `thought: true` - only the non-thought parts are
+      // the actual reply text that should ever reach a contact.
+      const parts = data.candidates?.[0]?.content?.parts || [];
+      const text = parts.filter(p => !p.thought && p.text).map(p => p.text).join('').trim();
+
       if (!text) {
         throw new Error(`Empty response for model ${model}`);
       }
